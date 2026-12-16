@@ -15,6 +15,7 @@
 
         <StackPanel x:Name="BatchSettings">
             <Button Content="选择文件…" Click="SelectFiles_Click"/>
+            <Button Content="选择文件夹…" Click="SelectFolder_Click" Margin="0,4,0,0"/>
             <TextBlock x:Name="SelectedPath" Margin="0,4,0,0" TextWrapping="Wrap"/>
             <TextBlock x:Name="FilesFound" Margin="0,0,0,8">尚未选择文件</TextBlock>
             <CheckBox x:Name="ExportDdsFromYtd" IsChecked="True" Visibility="Collapsed"

@@ -199,8 +199,13 @@ internal sealed class TextureBatch(string[] files, BatchOptions options)
         TextureDictionary.WriteOutput(output, data, overwrite: false, token);
     }
 
-    private void ReportFailure(string path, Exception error) =>
-        _errors.Enqueue($"{path}：{error.Message}");
+    private void ReportFailure(string path, Exception error)
+    {
+        var detail = error.ToString().Contains("invalid slice pitch", StringComparison.OrdinalIgnoreCase)
+            ? "纹理数据的切片间距无效（invalid slice pitch），已跳过，源文件保持不变。"
+            : $"{error.Message}（源文件保持不变）";
+        _errors.Enqueue($"{path}：{detail}");
+    }
 
     private sealed class YtdWork(TextureDictionary dictionary, string path, string outputName)
     {

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
@@ -56,16 +57,65 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        _files = dialog.FileNames.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        _lastPath = Path.GetDirectoryName(_files[0]);
-        SelectedPath.Text = _lastPath;
+        SetSelectedFiles(dialog.FileNames, Path.GetDirectoryName(dialog.FileNames[0])!);
+    }
+
+    private async void SelectFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "选择包含纹理的文件夹",
+            InitialDirectory = _lastPath ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        BatchSettings.IsEnabled = false;
+        StartButton.IsEnabled = false;
+        CurrentStatus.Text = "正在扫描文件夹及其子文件夹…";
+        try
+        {
+            var files = await Task.Run(() => FindTextureFiles(dialog.FolderName));
+            SetSelectedFiles(files, dialog.FolderName);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            CurrentStatus.Text = "扫描文件夹失败。";
+            MessageBox.Show(this, $"无法扫描文件夹：\n{error.Message}", "Texture Magic",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            BatchSettings.IsEnabled = true;
+            StartButton.IsEnabled = _files.Length > 0;
+        }
+    }
+
+    internal static string[] FindTextureFiles(string folder) =>
+        Directory.EnumerateFiles(folder, "*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        })
+        .Where(path => Path.GetExtension(path).Equals(".ytd", StringComparison.OrdinalIgnoreCase) ||
+                       Path.GetExtension(path).Equals(".dds", StringComparison.OrdinalIgnoreCase) ||
+                       Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private void SetSelectedFiles(string[] files, string folder)
+    {
+        _files = files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        _lastPath = folder;
+        SelectedPath.Text = folder;
         FilesFound.Text = $"已选择 {_files.Length} 个文件";
         ExportDdsFromYtd.Visibility = _files.Any(path =>
             Path.GetExtension(path).Equals(".ytd", StringComparison.OrdinalIgnoreCase))
             ? Visibility.Visible : Visibility.Collapsed;
         Progress.Value = 0;
-        CurrentStatus.Text = "就绪";
-        StartButton.IsEnabled = true;
+        CurrentStatus.Text = _files.Length == 0 ? "没有找到 PNG、DDS 或 YTD 文件。" : "就绪";
+        StartButton.IsEnabled = _files.Length > 0;
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e)
