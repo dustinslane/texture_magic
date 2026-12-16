@@ -1,0 +1,37 @@
+name: 构建 Windows x64
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.310'
+          skip-lts-prepass: true
+
+      - name: 发布 Windows x64 自包含程序
+        shell: pwsh
+        run: |
+          dotnet new globaljson --sdk-version 9.0.310 --roll-forward latestPatch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish TextureMagic/TextureMagic.csproj -c Release -r win-x64 --self-contained true -p:ContinuousIntegrationBuild=true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE, README.md -Destination publish
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextureMagic-win-x64
+          path: publish/
+          if-no-files-found: error
